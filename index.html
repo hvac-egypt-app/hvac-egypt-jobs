@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="application-name" content="HVAC EGYPT">
 <meta name="apple-mobile-web-app-title" content="HVAC EGYPT">
-<meta name="hv-build" content="2026-12-25-pwa2">
+<meta name="hv-build" content="2026-12-25-pwa3">
 <title>HVAC EGYPT — أوامر الشغل</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
@@ -599,13 +599,23 @@ function syncSettingsHTML(){
     h+='<div class="sec"><h2>الفنيين</h2><span class="count">'+ms.filter(function(m){return m.active;}).length+'</span></div><div class="card">';
     h+=ms.map(function(m){
       return '<div class="mem"><div><b>'+esc(m.name)+'</b><small>'+(m.active?'مفعّل — يشوف بلاغاته':'موقوف — مش بيشوف حاجة')+'</small></div>'+
-        (m.active?'<button class="mini" style="background:rgba(239,106,80,.15);color:var(--red);border:1px solid rgba(239,106,80,.35);border-radius:9px;padding:5px 10px;font:inherit;font-size:12px" onclick="revokeMember(\''+m.id+'\')">إيقاف</button>':'')+'</div>';
+        (m.active?'<button class="mini" style="background:rgba(239,106,80,.15);color:var(--red);border:1px solid rgba(239,106,80,.35);border-radius:9px;padding:5px 10px;font:inherit;font-size:12px" onclick="revokeMember(\''+m.id+'\')">إيقاف</button>':'')+
+        '<button class="mini" style="background:rgba(255,255,255,.06);color:#C9D6E3;border:1px solid rgba(255,255,255,.18);border-radius:9px;padding:5px 10px;font:inherit;font-size:12px;margin-inline-start:6px" onclick="removeMember(\''+m.id+'\')">امسح دخوله</button>'+
+        '</div>';
     }).join('')||'<p class="hint" style="margin:0">لسه مفيش فنيين دخلوا. ابعتلهم كود الشغل.</p>';
     h+='<p class="hint">الفني بيدخل بنفسه بالكود واسمه وكلمة سر. الإيقاف بيقفل الداتا عليه فوراً من السيرفر.</p></div>';
   }
   h+='<div class="card"><button class="btn btn-danger" style="width:100%" onclick="disconnectSync()">فصل الحساب من التليفون ده</button>'+
     '<p class="hint">الفصل بيمسح جلسة الدخول من التليفون ده. الشغل اللي عليه بيفضل موجود.</p></div>';
   return h;
+}
+function removeMember(id){
+  if(!confirm('مسح دخول الفني ده؟ حسابه هيتشال خلاص، وهيبدأ يسجّل من أول وجديد بنفس كود الشغل.'))return;
+  rpc('remove_tech',{p_id:id}).then(function(r){
+    if(r&&r.error){throw new Error(r.error);}
+    return loadMembers();
+  }).then(function(){render();toast('اتمسح — يقدر يسجّل من أول وجديد');})
+    .catch(function(){toast('مش قادر أمسحه — جرّب تاني');});
 }
 function revokeMember(id){
   if(!confirm('إيقاف الفني ده؟ مش هيشوف ولا يعدّل أي حاجة تاني. وكود الشغل هيتغير.'))return;
@@ -1512,13 +1522,38 @@ startSyncLoop();
     navigator.serviceWorker.register('sw.js',{scope:'./'}).then(function(reg){
       try{reg.update();}catch(e){}
     }).catch(function(){});
+    var hvTouched=false, hvBoot=Date.now();
+    try{document.addEventListener('pointerdown',function(){hvTouched=true;},{capture:true,once:true});}catch(e){}
+    function showUpdateBar(){
+      if(document.getElementById('hv-update'))return;
+      var d=document.createElement('div');
+      d.id='hv-update';
+      d.setAttribute('style','position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top));z-index:400;background:#17324A;border:1px solid rgba(214,168,47,.55);border-radius:14px;padding:8px 10px;display:flex;gap:8px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.45)');
+      d.innerHTML='<div style="flex:1;font-size:13px;line-height:1.4">في تحديث جديد للبرنامج</div>'+
+        '<button id="hv-update-go" style="background:linear-gradient(150deg,#F2C94C,#B5851B);color:#0A1A2B;border:0;border-radius:10px;padding:8px 14px;font-weight:700;font-size:13px">حدّث</button>';
+      document.body.appendChild(d);
+      document.getElementById('hv-update-go').onclick=function(){
+        try{sessionStorage.removeItem('hv_sw_reloaded');}catch(e){}
+        location.reload();
+      };
+    }
+    window.hvUpdateReady=function(){
+      var k='hv_sw_reloaded';
+      try{
+        if(sessionStorage.getItem(k)){showUpdateBar();return;}
+        sessionStorage.setItem(k,'1');
+      }catch(e){}
+      if(!hvTouched&&(Date.now()-hvBoot)<6000){location.reload();return;}
+      showUpdateBar();
+    };
+    navigator.serviceWorker.addEventListener('message',function(e){
+      if(e.data&&e.data.type==='hv-new-build')window.hvUpdateReady();
+    });
     navigator.serviceWorker.addEventListener('controllerchange',function(){
       if(!hadCtrl){hadCtrl=true;return;}
-      var k='hv_sw_reloaded';
-      try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}
-      location.reload();
+      window.hvUpdateReady();
     });
-    setTimeout(function(){try{sessionStorage.removeItem('hv_sw_reloaded');}catch(e){}},5000);
+    setTimeout(function(){try{sessionStorage.removeItem('hv_sw_reloaded');}catch(e){}},8000);
   }
   var deferred=null;
   function standalone(){

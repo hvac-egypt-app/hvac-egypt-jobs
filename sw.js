@@ -1,5 +1,5 @@
 /* HVAC EGYPT — offline shell service worker */
-var VERSION = 'hv-eg-2026-12-25-2';
+var VERSION = 'hv-eg-2026-12-25-4';
 var CACHE = 'hv-shell-' + VERSION;
 var ASSETS = [
   './',
@@ -11,6 +11,39 @@ var ASSETS = [
   'icons/apple-touch-icon-180.png',
   'icons/favicon-32.png'
 ];
+
+function notifyClients() {
+  return self.clients.matchAll({ type: 'window' }).then(function (cs) {
+    cs.forEach(function (c) { try { c.postMessage({ type: 'hv-new-build' }); } catch (e) {} });
+  });
+}
+
+async function serveNav(req) {
+  const c = await caches.open(CACHE);
+  const cached = await c.match('index.html');
+  if (cached) return cached;
+  try {
+    const r = await fetch(req);
+    if (r && r.ok) await c.put('index.html', r.clone());
+    return r;
+  } catch (err) {
+    return (await c.match('./')) || Response.error();
+  }
+}
+
+async function revalidate(req) {
+  const c = await caches.open(CACHE);
+  const cached = await c.match('index.html');
+  if (!cached) return;
+  try {
+    const r = await fetch(req.url, { cache: 'no-store' });
+    if (!r || !r.ok) return;
+    const fresh = await r.clone().text();
+    const old = await cached.text();
+    await c.put('index.html', r.clone());
+    if (fresh !== old) await notifyClients();
+  } catch (err) {}
+}
 
 self.addEventListener('install', function (e) {
   e.waitUntil(
@@ -40,18 +73,8 @@ self.addEventListener('fetch', function (e) {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
-    e.respondWith(
-      caches.open(CACHE).then(function (c) {
-        return c.match('index.html').then(function (cached) {
-          var net = fetch(req).then(function (r) {
-            if (r && r.ok) c.put('index.html', r.clone());
-            return r;
-          }).catch(function () { return null; });
-          if (cached) { e.waitUntil(net); return cached; }
-          return net.then(function (r) { return r || c.match('./') || Response.error(); });
-        });
-      })
-    );
+    e.waitUntil(revalidate(req));
+    e.respondWith(serveNav(req));
     return;
   }
 
