@@ -1,5 +1,5 @@
 /* HVAC EGYPT — offline shell service worker */
-var VERSION = 'hv-eg-2026-12-25-1';
+var VERSION = 'hv-eg-2026-12-25-2';
 var CACHE = 'hv-shell-' + VERSION;
 var ASSETS = [
   './',

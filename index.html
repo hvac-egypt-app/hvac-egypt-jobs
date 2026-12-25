@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="application-name" content="HVAC EGYPT">
 <meta name="apple-mobile-web-app-title" content="HVAC EGYPT">
-<meta name="hv-build" content="2026-12-25-pwa1">
+<meta name="hv-build" content="2026-12-25-pwa2">
 <title>HVAC EGYPT — أوامر الشغل</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
@@ -1533,11 +1533,14 @@ startSyncLoop();
     try{if(localStorage.getItem('hv_install_off')==='1')return;}catch(e){}
     var d=document.createElement('div');
     d.id='hv-install';
-    d.setAttribute('style','position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:200;background:#17324A;border:1px solid rgba(214,168,47,.55);border-radius:16px;padding:10px 12px;display:flex;gap:8px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.45)');
+    d.setAttribute('style','position:fixed;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:200;background:#17324A;border:1px solid rgba(214,168,47,.55);border-radius:16px;padding:10px 12px;display:flex;gap:8px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.45)');
     d.innerHTML='<div style="flex:1;font-size:13px;line-height:1.45">ثبّت البرنامج على التليفون — يفتح من غير نت</div>'+
       '<button id="hv-install-go" style="background:linear-gradient(150deg,#F2C94C,#B5851B);color:#0A1A2B;border:0;border-radius:12px;padding:10px 16px;font-weight:700;font-size:14px">ثبّت</button>'+
       '<button id="hv-install-no" style="background:transparent;color:#95A9BD;border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:10px 12px;font-size:14px">بعدين</button>';
     document.body.appendChild(d);
+    function place(){try{d.style.bottom=(document.querySelector('.nav')?'calc(84px + env(safe-area-inset-bottom))':'calc(12px + env(safe-area-inset-bottom))');}catch(e){}}
+    place();
+    var mo=null;try{mo=new MutationObserver(place);mo.observe(document.body,{childList:true,subtree:true});}catch(e){}
     document.getElementById('hv-install-go').onclick=function(){
       if(!deferred)return;
       deferred.prompt();
