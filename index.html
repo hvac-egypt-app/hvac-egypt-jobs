@@ -6,6 +6,14 @@
 <meta name="theme-color" content="#0A1A2B">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="HVAC EGYPT">
+<meta name="apple-mobile-web-app-title" content="HVAC EGYPT">
+<meta name="hv-build" content="2026-12-25-pwa1">
 <title>HVAC EGYPT — أوامر الشغل</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
@@ -280,7 +288,15 @@ function myJobs(){var a=DB.jobs.filter(function(j){return !j.deleted;});if(syncO
 function memberByName(n){var r=null;(DB.members||[]).forEach(function(m){if(m.active&&m.name===n)r=m;});return r;}
 function techIdFor(name){var m=memberByName(name);if(m)return m.id;if(syncOn()&&DB.sync.role==='tech')return DB.sync.uid;return '';}
 function hhmm(iso){try{var d=new Date(iso);if(isNaN(d.getTime()))return '';return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}catch(e){return '';}}
-function staffEmail(v){v=String(v||'').trim();if(v.indexOf('@')>0)return v.toLowerCase();return v.toLowerCase().replace(/[^a-z0-9._-]/g,'')+'@staff.hvac-egypt.app';}
+var AR2L={'ا':'a','أ':'a','إ':'a','آ':'a','ب':'b','ت':'t','ث':'th','ج':'g','ح':'h','خ':'kh','د':'d','ذ':'z','ر':'r','ز':'z','س':'s','ش':'sh','ص':'s','ض':'d','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'q','ك':'k','ل':'l','م':'m','ن':'n','ه':'h','ة':'h','و':'w','ي':'y','ى':'a','ئ':'e','ؤ':'o','ء':''};
+function arToLatin(v){v=String(v||'');var o='';for(var i=0;i<v.length;i++){var c=v[i];o+=(AR2L[c]!==undefined?AR2L[c]:c);}return o;}
+function staffEmail(v,phone){
+  v=String(v||'').trim();
+  if(v.indexOf('@')>0)return v.toLowerCase();
+  var s=arToLatin(v).toLowerCase().replace(/[^a-z0-9._-]/g,'');
+  if(!s){var d=String(phone||'').replace(/[^0-9]/g,'');if(d)s='t'+d;}
+  return s?s+'@staff.hvac-egypt.app':'';
+}
 
 function parseResp(r){
   return r.text().then(function(t){
@@ -516,23 +532,32 @@ function lgCreate(){
     .catch(function(e){toast(e.message||'مش قادر — اتأكد من النت');});
 }
 function lgJoin(){
-  var code=lgVal('lg-code').toUpperCase(),name=lgVal('lg-name'),id=lgVal('lg-email'),pass=lgVal('lg-pass');
+  var code=lgVal('lg-code').toUpperCase(),name=lgVal('lg-name'),id=lgVal('lg-email'),pass=lgVal('lg-pass'),ph=lgVal('lg-phone');
   if(!code||name.length<2||!id||pass.length<6){toast('كمّل الكود والاسم والدخول وكلمة السر');return;}
-  var email=staffEmail(id);
+  var email=staffEmail(id,ph);
+  if(!email){toast('اسم الدخول لازم حروف إنجليزي أو رقم تليفون');return;}
   lgBusy('بدخل…');
   authPost('/auth/v1/signup',{email:email,password:pass})
-    .catch(function(e){return authPost('/auth/v1/token?grant_type=password',{email:email,password:pass});})
+    .then(function(s){return s;},function(e0){
+      return authPost('/auth/v1/token?grant_type=password',{email:email,password:pass}).catch(function(){
+        var m=String((e0&&e0.message)||'');
+        if(/already|exists|registered/i.test(m)){throw new Error('الحساب ده موجود بالفعل — اكتب كلمة السر القديمة، أو غيّر اسم الدخول (مثلاً زوّد رقمك)');}
+        throw new Error('مش قادر أعمل الحساب — جرّب تاني بعد شوية');
+      });
+    })
     .then(function(s){
       DB.sync=DB.sync||{};saveSession(s);
-      return rpc('join_workspace',{p_code:code,p_name:name,p_phone:lgVal('lg-phone')});
+      return rpc('join_workspace',{p_code:code,p_name:name,p_phone:ph});
     })
     .then(function(r){
-      if(r&&r.error){throw new Error(r.error==='code'?'كود الشغل غلط':'الحساب ده مرتبط بشركة بالفعل');}
+      if(r&&r.error==='bad code'){throw new Error('كود الشغل غلط — خده من صاحب الشغل');}
+      if(r&&r.error==='no auth'){throw new Error('الجلسة انتهت — اضغط دخول تاني');}
+      if(r&&r.error){throw new Error('مش قادر أضيفك للشركة — كلّم صاحب الشغل');}
       DB.sync.code=r.code;DB.sync.role='tech';DB.sync.name=name;
       return afterAuth();
     })
     .then(function(){toast('أهلاً '+name);})
-    .catch(function(e){toast(e.message||'مش قادر — اتأكد من الكود');});
+    .catch(function(e){toast(e.message||'مش قادر — اتأكد من الكود والنت');});
 }
 function lgSignIn(){
   var id=lgVal('lg-email'),pass=lgVal('lg-pass');
@@ -1480,6 +1505,55 @@ window.onerror=function(m,src,l){
 };
 render();
 startSyncLoop();
+/* ---------- PWA: install to home screen + offline shell ---------- */
+(function(){
+  if('serviceWorker' in navigator){
+    var hadCtrl=!!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js',{scope:'./'}).then(function(reg){
+      try{reg.update();}catch(e){}
+    }).catch(function(){});
+    navigator.serviceWorker.addEventListener('controllerchange',function(){
+      if(!hadCtrl){hadCtrl=true;return;}
+      var k='hv_sw_reloaded';
+      try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch(e){}
+      location.reload();
+    });
+    setTimeout(function(){try{sessionStorage.removeItem('hv_sw_reloaded');}catch(e){}},5000);
+  }
+  var deferred=null;
+  function standalone(){
+    try{return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}catch(e){return false;}
+  }
+  function kill(){
+    var el=document.getElementById('hv-install');
+    if(el&&el.parentNode)el.parentNode.removeChild(el);
+  }
+  function showInstall(){
+    if(standalone()||document.getElementById('hv-install'))return;
+    try{if(localStorage.getItem('hv_install_off')==='1')return;}catch(e){}
+    var d=document.createElement('div');
+    d.id='hv-install';
+    d.setAttribute('style','position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:200;background:#17324A;border:1px solid rgba(214,168,47,.55);border-radius:16px;padding:10px 12px;display:flex;gap:8px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.45)');
+    d.innerHTML='<div style="flex:1;font-size:13px;line-height:1.45">ثبّت البرنامج على التليفون — يفتح من غير نت</div>'+
+      '<button id="hv-install-go" style="background:linear-gradient(150deg,#F2C94C,#B5851B);color:#0A1A2B;border:0;border-radius:12px;padding:10px 16px;font-weight:700;font-size:14px">ثبّت</button>'+
+      '<button id="hv-install-no" style="background:transparent;color:#95A9BD;border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:10px 12px;font-size:14px">بعدين</button>';
+    document.body.appendChild(d);
+    document.getElementById('hv-install-go').onclick=function(){
+      if(!deferred)return;
+      deferred.prompt();
+      if(deferred.userChoice&&deferred.userChoice.then){deferred.userChoice.then(function(){deferred=null;kill();});}
+      else{deferred=null;kill();}
+    };
+    document.getElementById('hv-install-no').onclick=function(){
+      try{localStorage.setItem('hv_install_off','1');}catch(e){}
+      kill();
+    };
+  }
+  window.addEventListener('beforeinstallprompt',function(e){
+    e.preventDefault();deferred=e;showInstall();
+  });
+  window.addEventListener('appinstalled',function(){kill();});
+})();
 
 </script>
 </body>
