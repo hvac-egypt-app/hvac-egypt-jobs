@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="application-name" content="HVAC EGYPT">
 <meta name="apple-mobile-web-app-title" content="HVAC EGYPT">
-<meta name="hv-build" content="2026-12-25-pwa3">
+<meta name="hv-build" content="2026-12-25-pwa4">
 <title>HVAC EGYPT — أوامر الشغل</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
@@ -962,7 +962,7 @@ function newJobHTML(){
   '<div class="sec"><h2>نوع الشغل</h2></div>'+
   '<div class="card">'+chipRow('service',SERVICES)+'</div>'+
   '<div class="sec"><h2>مين يروح؟</h2></div>'+
-  '<div class="card">'+chipRow('tech',techList().map(function(t){return t.name;}))+'</div>'+
+  '<div class="card">'+(function(){var tl=techList();return tl.length?chipRow('tech',tl.map(function(t){return t.name;})):'<p class="hint" style="margin:0 0 10px">لسه مفيش فني مسجل. ابعت كود الشغل للفني، وأول ما يسجل هيتضاف هنا لوحده.</p><button class="btn btn-wa" style="width:100%" onclick="shareCode()">'+icon('wa',16)+' ابعت كود الشغل</button>';})()+'</div>'+
   '<div class="sec"><h2>الميعاد</h2></div>'+
   '<div class="card">'+
     '<div class="chips" style="margin-bottom:12px">'+
